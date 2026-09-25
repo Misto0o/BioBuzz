@@ -43,6 +43,11 @@ import java.util.List;
  * Note MT1 localization itself (getMT1Pose/getSnapshotPose) does NOT need
  * any of these IDs — it just needs the correct field map (.fmap) loaded on
  * the Limelight's own web UI, which is a separate, Limelight-side setup step.
+ * The physical geometry constants below (tag size, cluster spacing) are NOT
+ * used by that .fmap upload either — they're reference numbers for anyone
+ * physically measuring the field, verifying a printed practice cluster, or
+ * hand-building a field map from scratch instead of using FIRST's official
+ * one.
  *
  * Everything below is otherwise unchanged from DECODE: hasTarget,
  * distanceFromTag, the MT1 pose/yaw pipeline, and the snapshot averaging
@@ -52,21 +57,76 @@ import java.util.List;
  * it's not season-dependent.
  */
 @Config
-public class    Limelight {
+public class Limelight {
     public static final Limelight INSTANCE = new Limelight();
     private Limelight() {}
 
     private Limelight3A limelight;
 
-    // Camera mounting constants — measured from CAD. RE-MEASURE for the new
-    // mount: the camera is going upward-facing on the new bot per the
-    // post-kickoff decision (BIOBUZZ tags face down from the HIVE), a
-    // completely different geometry than these DECODE placeholders assume.
-    public static double CAMERA_HEIGHT_IN = 17.5;
-    public static double TAG_HEIGHT_IN    = 29.5;
-    public static double CAMERA_TILT_DEG  = 12.07;
+    // ── Camera mounting constants — SPECIFIC TO THIS ROBOT, NOT THE FIELD ──
+    // These four are unused by any method in this class right now (nothing
+    // in distanceFromTag()/getMT1Pose()/etc. reads them) — but that's
+    // intentional, not a bug. They're a DECODE-season keepsake: known-good
+    // measurements from the old turret-hood mount, kept as a reference
+    // point in case future distance/geometry code needs a sanity check
+    // against real numbers. Don't overwrite these with BIOBUZZ measurements
+    // — add a BIOBUZZ_* set below once the upward drivetrain mount exists,
+    // so both seasons' numbers stay intact side by side.
+    //   CAMERA_HEIGHT_IN_DECODE: spindexer-to-camera-lens height on the
+    //     turret hood mount.
+    //   TAG_HEIGHT_IN_DECODE: DECODE goal AprilTag height off the floor.
+    public static double CAMERA_HEIGHT_IN_DECODE = 17.5;
+    public static double TAG_HEIGHT_IN_DECODE    = 29.5;
+    public static double CAMERA_TILT_DEG_DECODE  = 12.07;
+    public static double CAMERA_RADIUS_INCHES_DECODE = 6.0;
 
-    public static double CAMERA_RADIUS_INCHES = 6.0;
+    // ── BIOBUZZ equivalents — fill in once the upward drivetrain mount is
+    // physically built. See the earlier measurement guide: web-UI camera
+    // offset is the one that actually matters for MT1; these four are only
+    // needed if/when new geometry-based code (e.g. a ty-based ground
+    // distance calc) gets written.
+    public static double CAMERA_HEIGHT_IN = 0.0;      // TODO: measure on upward mount
+    public static double TAG_HEIGHT_IN    = 0.0;      // TODO: from field/CAD, not your bot
+    public static double CAMERA_TILT_DEG  = 0.0;      // TODO: measure on upward mount
+    public static double CAMERA_RADIUS_INCHES = 0.0;  // TODO: measure on upward mount
+
+    // ── BIOBUZZ AprilTag physical geometry — FIELD-side, from the manual ───
+    // Source: Competition Manual Section 9.9, Figure 9-15 (AprilTag Cluster
+    // and Reference Hole layout) and Figure 9-16 (AprilTag Cluster on CELL).
+    // These are printed/manufactured dimensions of the tag stickers
+    // themselves — true regardless of which robot or season build reads
+    // them, unlike the camera constants above.
+
+    /** Each individual AprilTag is a 3.25 in square (36h11 family). */
+    public static final double APRILTAG_SIZE_IN = 3.25;
+
+    /**
+     * Centerline-to-centerline spacing between the two INNER tags of a
+     * 4-tag cluster (tags 2 & 3, the pair nearest the cluster center) is
+     * the same 2.75 in that also measures the vertical distance from the
+     * cluster's horizontal centerline down to the bottom edge of the tag
+     * strip. Per Figure 9-15.
+     */
+    public static final double APRILTAG_INNER_PAIR_SPACING_IN = 2.75;
+
+    /** Horizontal distance from the left edge reference hole to the near
+     * tag centerline (and mirrored on the right side). Per Figure 9-15. */
+    public static final double APRILTAG_EDGE_TO_TAG_IN = 6.5;
+
+    /** Centerline-to-centerline spacing between the two OUTER tag pairs
+     * (tag 1-to-2 gap mirrored as tag 3-to-4), i.e. the horizontal run
+     * between the two inner tags' 2.75in-spaced centerlines and the outer
+     * tags. Per Figure 9-15. */
+    public static final double APRILTAG_OUTER_PAIR_SPACING_IN = 7.0;
+
+    /** Reference holes (used by FIRST/event staff to physically align and
+     * measure cluster placement) are 0.5 in diameter. Per Figure 9-15. */
+    public static final double APRILTAG_REFERENCE_HOLE_DIAMETER_IN = 0.5;
+
+    /** Vertical distance from the front (top) edge of a CELL down to the
+     * centerline of the AprilTag cluster's reference holes, i.e. how far
+     * up the CELL wall the tag strip sits. Per Figure 9-16. */
+    public static final double CELL_FRONT_TO_TAG_CENTERLINE_IN = 9.938;
 
     // ── BIOBUZZ AprilTag ID ranges (confirmed, see class-level comment) ────
     public static final int RED_SCORING_TAG_MIN  = 30, RED_SCORING_TAG_MAX  = 33;

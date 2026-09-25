@@ -5,6 +5,8 @@ import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
@@ -25,9 +27,9 @@ import org.firstinspires.ftc.teamcode.Vision.Limelight;
  * Pinpoint is assumed to still be the singleton style (Pinpoint.INSTANCE) —
  * swap that too if yours turns out not to be built that way.
  *
- * What's gone: Intake / Spindexer / Transfer / Turret / DistanceSensor /
- * MatchPattern and every state machine built around them (flick, auto-shoot,
- * rescan) — DECODE-specific, not ported.
+ * What's gone: Spindexer / Transfer / Turret / DistanceSensor / MatchPattern
+ * and every state machine built around them (flick, auto-shoot, rescan) —
+ * DECODE-specific, not ported.
  *
  * What's kept, unchanged in behavior:
  *  - Pinpoint odometry, updated every loop
@@ -36,6 +38,14 @@ import org.firstinspires.ftc.teamcode.Vision.Limelight;
  *  - DPad DOWN: manual snap — 5-sample averaged Limelight MT1 pose,
  *    bounds-checked, relocalizes Pinpoint's full pose (x, y, heading).
  *    Same rumble feedback as DECODE.
+ *
+ * NEW — Intake: simple on/off toggle bound to TRIANGLE. Intake was only
+ * bench-tested on a motor tester (plain full-power spin, no direction or
+ * speed logic beyond that), so this is intentionally just as simple: press
+ * to start spinning at INTAKE_POWER, press again to stop. No sensors, no
+ * reverse/eject, no auto-stop — add those once the mechanism is proven out
+ * on-robot and you know what behavior it actually needs.
+ *
  */
 @Config
 @TeleOp(name = "Teleop", group = "MAIN")
@@ -43,6 +53,15 @@ public class Teleop extends OpMode {
 
     // Drivetrain has no getTurnSpeed() of its own — tune this here instead.
     public static double TURN_SPEED = 0.7;
+
+    // ── Intake ───────────────────────────────────────────────────────────
+    // ASSUMED config name — change if yours differs.
+    private static final String INTAKE_NAME = "intake";
+    public static double INTAKE_POWER = 1.0;
+
+    private DcMotor intake;
+    private boolean intakeOn = false;
+    private boolean lastTriangle;
 
     private enum Alliance { BLUE, RED }
     private Alliance alliance = Alliance.BLUE;
@@ -58,6 +77,10 @@ public class Teleop extends OpMode {
         drivetrain = new Drivetrain(hardwareMap);
         Pinpoint.INSTANCE.init(hardwareMap);
         Limelight.INSTANCE.initialize(hardwareMap);
+
+        intake = hardwareMap.get(DcMotor.class, INTAKE_NAME);
+        intake.setDirection(DcMotorSimple.Direction.FORWARD); // flip if it spins backward
+        intake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         telemetry.addLine("DPad UP = Blue  |  DPad DOWN = Red  (during init)");
         telemetry.update();
@@ -107,6 +130,7 @@ public class Teleop extends OpMode {
 
         boolean du = gamepad1.dpad_up;
         boolean dd = gamepad1.dpad_down;
+        boolean triangle = gamepad1.triangle;
 
         // ── DPad UP: reset odometry to alliance corner ──────────────────────
         if (du && !lastDU) {
@@ -133,8 +157,15 @@ public class Teleop extends OpMode {
             }
         }
 
+        // ── TRIANGLE: intake on/off toggle ───────────────────────────────────
+        if (triangle && !lastTriangle) {
+            intakeOn = !intakeOn;
+            intake.setPower(intakeOn ? INTAKE_POWER : 0.0);
+        }
+
         lastDU = du;
         lastDD = dd;
+        lastTriangle = triangle;
 
         // ── Drivetrain ────────────────────────────────────────────────────
         drivetrain.drive(
@@ -149,6 +180,7 @@ public class Teleop extends OpMode {
         double[] mt1 = Limelight.INSTANCE.getMT1Pose();
 
         telemetry.addData("Alliance", alliance);
+        telemetry.addData("Intake", intakeOn ? "ON" : "off");
         telemetry.addData("Pinpoint",
                 String.format("(%.1f, %.1f) %.1f°", px, py, Pinpoint.INSTANCE.getHeading()));
         telemetry.addData("MT1", mt1 != null ? String.format("(%.1f, %.1f)", mt1[0], mt1[1]) : "NO DATA");
@@ -157,6 +189,6 @@ public class Teleop extends OpMode {
 
     @Override
     public void stop() {
-        // No shooter/intake hardware left to shut down.
+        if (intake != null) intake.setPower(0);
     }
 }
