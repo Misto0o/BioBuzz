@@ -45,7 +45,7 @@ public class redSimpleAuto extends LinearOpMode {
         transfer.on();
 
         long shootTimer = System.currentTimeMillis();
-        while (opModeIsActive() && (System.currentTimeMillis() - shootTimer < 1500)) {
+        while (opModeIsActive() && (System.currentTimeMillis() - shootTimer < 2500)) {
             follower.update();
         }
 
